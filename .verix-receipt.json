@@ -1,256 +1,53 @@
 {
   "schema_version": 1,
   "session": {
-    "id": "ac1a07fa553443dd8258d7a235f03136",
-    "base": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
+    "id": "6fa8afb361da433bb7611f89e0746541",
+    "base": "d139a409cd0c2552db8d7bb2c6ab93771b5b1155",
     "agent": "claude-code",
     "incomplete": 0
   },
   "nodes": {
-    "01c54ffb79b54a3b88eba1731d223db2": {
-      "id": "01c54ffb79b54a3b88eba1731d223db2",
+    "5199d3dadd1a456b99e5a536b4ab91b7": {
+      "id": "5199d3dadd1a456b99e5a536b4ab91b7",
       "kind": "observation",
-      "path": "src/verix/engine/service.py",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
+      "path": "pyproject.toml",
+      "revision": "d139a409cd0c2552db8d7bb2c6ab93771b5b1155",
       "fingerprint": {
-        "sha256": "c570a13f5745bfe2f78f161f6ad522aaa9e5c8fee306761b962d5f624e0df538",
+        "sha256": "511c3330176bc3e18d9aff96386b1ee3cb2a118261e80604026561d28e286ad4",
         "mode": "100644"
       },
       "complete": true
     },
-    "0c9c6bfc6a7c42c8871bf65ba8cc9ae2": {
-      "id": "0c9c6bfc6a7c42c8871bf65ba8cc9ae2",
-      "kind": "observation",
-      "path": "scripts/stress_agents.py",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "af7f823762d67c6a2378050955ca490c4621c55a3eb2c562a3b14d2bd57843e8",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "123efae06ec94997b010722dbca44944": {
-      "id": "123efae06ec94997b010722dbca44944",
-      "kind": "observation",
-      "path": "src/verix/hooks/codex.py",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "70d18e7c90ee6fd64f0b78e40623473fba9f4113eb0f7484ea7ac7d0d4521e33",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "1a6f4b443e224b8ab550b00cfd32f531": {
-      "id": "1a6f4b443e224b8ab550b00cfd32f531",
-      "kind": "observation",
-      "path": "docs/codex.md",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "deeb1dfe67b0cdf265c42decc9e7122e5f5ce3d0f5de99262423a0578e11657a",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "31a42813499348deb4d46f5b8a218eb2": {
-      "id": "31a42813499348deb4d46f5b8a218eb2",
-      "kind": "observation",
-      "path": "src/verix/receipts.py",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "fd7aaa359fc49e6f88ca30fc7e00d8cb0a0c89138e0875fe90a9edde91989415",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "33e4adb45f68481ba1867c6ca2e475e0": {
-      "id": "33e4adb45f68481ba1867c6ca2e475e0",
+    "77ab154603c14779bd99a9ee31c9b3da": {
+      "id": "77ab154603c14779bd99a9ee31c9b3da",
       "kind": "claim",
-      "text": "Claim 33e4adb45f68481ba1867c6ca2e475e0 (text kept locally)",
+      "text": "Claim 77ab154603c14779bd99a9ee31c9b3da (text kept locally)",
       "groups": [
         [
-          "741aeddbeb554afc8709d6ebdb0a3f6a",
-          "123efae06ec94997b010722dbca44944",
-          "01c54ffb79b54a3b88eba1731d223db2",
-          "4ab23ba15f8e42d4a9376ecb0e4bd541"
+          "f2df4801dbc04c9abf9ff8b2bab194f9",
+          "5199d3dadd1a456b99e5a536b4ab91b7",
+          "c3aa690bd27e4cffbf7e07c4f1482d3e"
         ]
       ]
     },
-    "347fcf898cb84040afbf882e578385aa": {
-      "id": "347fcf898cb84040afbf882e578385aa",
-      "kind": "observation",
-      "path": "tests/test_hooks.py",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "a7e7fa8000dbf40fb490864e3e66e11bc2b8e594e7031e464b13c6bc162fa958",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "3b2e87657b004ff8936e927b4324444c": {
-      "id": "3b2e87657b004ff8936e927b4324444c",
-      "kind": "claim",
-      "text": "Claim 3b2e87657b004ff8936e927b4324444c (text kept locally)",
-      "groups": [
-        [
-          "86c19c5277c54c10ba16df154bb2ce49",
-          "c2ce0020e21c4605a8547c37ddaacbbb",
-          "1a6f4b443e224b8ab550b00cfd32f531",
-          "6831782c74c148fba9eab20ae40db4ac",
-          "b7244d7bc5d54fc48be97b6475972a91"
-        ]
-      ]
-    },
-    "4ab23ba15f8e42d4a9376ecb0e4bd541": {
-      "id": "4ab23ba15f8e42d4a9376ecb0e4bd541",
-      "kind": "observation",
-      "path": "src/verix/engine/store.py",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "10944061101d89b9ce9fc65245be0aecb44e15bec043e86bc63db86cc7e0d4fb",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "4af3f51f6c9c40fb96e2629e8afedfd7": {
-      "id": "4af3f51f6c9c40fb96e2629e8afedfd7",
-      "kind": "claim",
-      "text": "Claim 4af3f51f6c9c40fb96e2629e8afedfd7 (text kept locally)",
-      "groups": [
-        [
-          "01c54ffb79b54a3b88eba1731d223db2",
-          "31a42813499348deb4d46f5b8a218eb2",
-          "6c17b5cc27a64ce1b339db352d605505"
-        ]
-      ]
-    },
-    "5bbc8fcaa74a49518ce9cc6d2ac35a96": {
-      "id": "5bbc8fcaa74a49518ce9cc6d2ac35a96",
-      "kind": "claim",
-      "text": "Claim 5bbc8fcaa74a49518ce9cc6d2ac35a96 (text kept locally)",
-      "groups": [
-        [
-          "5dbd229db8ad4f6e9dce12bddf9dce6a",
-          "347fcf898cb84040afbf882e578385aa",
-          "0c9c6bfc6a7c42c8871bf65ba8cc9ae2",
-          "d516ed6feb554b4da2cb87baec1880c2"
-        ]
-      ]
-    },
-    "5dbd229db8ad4f6e9dce12bddf9dce6a": {
-      "id": "5dbd229db8ad4f6e9dce12bddf9dce6a",
-      "kind": "observation",
-      "path": "tests/test_edge_cases.py",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "fe6ad8ed82bebbf839de9df8f250f6febd8ac258b160e43d071791b49499fed0",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "6831782c74c148fba9eab20ae40db4ac": {
-      "id": "6831782c74c148fba9eab20ae40db4ac",
-      "kind": "observation",
-      "path": "docs/release-status.md",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "de12c9b3fcbe53c3fa9fb504595037a353b538ca6a2eb53431c790fd4b56ba91",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "6c17b5cc27a64ce1b339db352d605505": {
-      "id": "6c17b5cc27a64ce1b339db352d605505",
-      "kind": "observation",
-      "path": "src/verix/cli.py",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "486383c170be8aa1778d7f7ae97ee4df767494ba605d956f1cd1c34d49a9a82b",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "741aeddbeb554afc8709d6ebdb0a3f6a": {
-      "id": "741aeddbeb554afc8709d6ebdb0a3f6a",
-      "kind": "observation",
-      "path": "src/verix/hooks/claude.py",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "20f007a2129c057f2a4075e1d09b6f13022db1339320e9fd4e607bfe61a4a68e",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "827ba9b958594c359546718bc06d899b": {
-      "id": "827ba9b958594c359546718bc06d899b",
-      "kind": "claim",
-      "text": "Claim 827ba9b958594c359546718bc06d899b (text kept locally)",
-      "groups": [
-        [
-          "123efae06ec94997b010722dbca44944"
-        ]
-      ]
-    },
-    "86c19c5277c54c10ba16df154bb2ce49": {
-      "id": "86c19c5277c54c10ba16df154bb2ce49",
+    "c3aa690bd27e4cffbf7e07c4f1482d3e": {
+      "id": "c3aa690bd27e4cffbf7e07c4f1482d3e",
       "kind": "observation",
       "path": "README.md",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
+      "revision": "d139a409cd0c2552db8d7bb2c6ab93771b5b1155",
       "fingerprint": {
-        "sha256": "34132b1f83cc260afdeb443c831665d94cd2c9e6cbc12bd34c61488ae51291c0",
+        "sha256": "7d7c5fe56c03722adb5473e59109ea7a3907ecbea65845da54bca0b18e97c229",
         "mode": "100644"
       },
       "complete": true
     },
-    "9fe6c1fa51814806a954c5fc60dc50f6": {
-      "id": "9fe6c1fa51814806a954c5fc60dc50f6",
-      "kind": "claim",
-      "text": "Claim 9fe6c1fa51814806a954c5fc60dc50f6 (text kept locally)",
-      "groups": [
-        [
-          "e15ac31c60a049988f638cb9cf5e59ef"
-        ]
-      ]
-    },
-    "b7244d7bc5d54fc48be97b6475972a91": {
-      "id": "b7244d7bc5d54fc48be97b6475972a91",
+    "f2df4801dbc04c9abf9ff8b2bab194f9": {
+      "id": "f2df4801dbc04c9abf9ff8b2bab194f9",
       "kind": "observation",
-      "path": "benchmark/README.md",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
+      "path": "LICENSE",
+      "revision": "d139a409cd0c2552db8d7bb2c6ab93771b5b1155",
       "fingerprint": {
-        "sha256": "222068702f3a2a9bb12bd870b32f963f266b5c618c8dbe007ffcfc303f301f1d",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "c2ce0020e21c4605a8547c37ddaacbbb": {
-      "id": "c2ce0020e21c4605a8547c37ddaacbbb",
-      "kind": "observation",
-      "path": "docs/usage.md",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "e6f582e4ef9b8efc3a8dd732acb3e8f339e970be528bd6393dd0318c37b2bd21",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "d516ed6feb554b4da2cb87baec1880c2": {
-      "id": "d516ed6feb554b4da2cb87baec1880c2",
-      "kind": "observation",
-      "path": ".github/workflows/ci.yml",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "3512b7e78006e52ab660a028349720e06ee2185c61cbbecdd7e10754d8eca70a",
-        "mode": "100644"
-      },
-      "complete": true
-    },
-    "e15ac31c60a049988f638cb9cf5e59ef": {
-      "id": "e15ac31c60a049988f638cb9cf5e59ef",
-      "kind": "observation",
-      "path": "src/verix/engine/policy.py",
-      "revision": "7b5d2c4a5fd97c2d2f5033c7ff91013aaf5d031f",
-      "fingerprint": {
-        "sha256": "c43efd001b31d32cd4c73e493304884a7b46719633d9bac4730557e5cf7b285c",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
         "mode": "100644"
       },
       "complete": true
