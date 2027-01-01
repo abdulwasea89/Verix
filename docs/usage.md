@@ -81,7 +81,7 @@ Keep a private backup of `.verix/` if audit history matters. SQLite schema versi
 
 ## Running many agents
 
-Agents can share one checkout or use separate Git worktrees; each worktree has its own database. Hooks evaluate evidence before taking the database write lock. Once they hold it, they confirm that the session, revision, and observed files are unchanged, and evaluate again if not. Measure your own machine with simulated agents and real hook processes:
+Agents can share one checkout or use separate Git worktrees; each worktree has its own database. Hooks evaluate evidence before taking the database write lock. For protected edits, once they hold it, they confirm that the session, revision, and observed files are unchanged, and evaluate again if not. A recorded read keeps the fingerprint taken when it was captured, so later changes still make it suspect. Measure your own machine with simulated agents and real hook processes:
 
 ```sh
 python scripts/stress_agents.py --agents 200 500
