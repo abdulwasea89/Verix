@@ -29,7 +29,7 @@ By default, checks conservatively consider every claim, decision, and pending ac
 verix claim add "Login uses JWT" --session SESSION_ID --evidence auth/login.py --affects 'auth/*'
 ```
 
-A stale scoped claim no longer holds edits elsewhere. A path that no claim covers is unresolved, not allowed. Scope matching ignores case, and a scoped claim still inherits stale parents. Merge and PR checks always consider the whole session, and receipts omit scopes. A scope that is too narrow can hide a real dependency, so omit it when unsure. Alternative evidence sources require `claim add --alternative`; without it all listed sources are required. Use repeated `--parent` arguments for transitive relationships. No automatic semantic inference is performed.
+A stale scoped claim no longer holds edits elsewhere. A medium- or high-risk path that no claim covers is unresolved, not allowed; low-risk paths are allowed. Scope matching ignores case, and a scoped claim still inherits stale parents. Merge and PR checks always consider the whole session, and receipts omit scopes. A scope that is too narrow can hide a real dependency, so omit it when unsure. Alternative evidence sources require `claim add --alternative`; without it all listed sources are required. Use repeated `--parent` arguments for transitive relationships. No automatic semantic inference is performed.
 
 A claim without evidence is unknown. `session complete --ack-limitations` acknowledges the operator's capture assessment; it does not prove hidden dependencies are covered. Low-risk unknown evidence may be allowed by policy with an explicit incomplete input in the decision; medium/high risk remains unresolved.
 
@@ -81,14 +81,14 @@ Keep a private backup of `.verix/` if audit history matters. SQLite schema versi
 
 ## Running many agents
 
-Agents can share one checkout or use separate Git worktrees; each worktree has its own database. Hooks read files and call Git before taking the database write lock, then re-evaluate if the session changed meanwhile. Measure your own machine with simulated agents and real hook processes:
+Agents can share one checkout or use separate Git worktrees; each worktree has its own database. Hooks evaluate evidence before taking the database write lock. Once they hold it, they confirm that the session, revision, and observed files are unchanged, and evaluate again if not. Measure your own machine with simulated agents and real hook processes:
 
 ```sh
 python scripts/stress_agents.py --agents 200 500
 python scripts/stress_agents.py --agents 200 --layout worktrees
 ```
 
-The run fails on any operational error, unsafe allow, false block, audit mismatch, or database corruption. Each hook is a separate Python process, so latency under simultaneous load depends mainly on CPU cores. Installed hooks allow 60 seconds. After upgrading, rerun `verix init --hooks` to replace the earlier five-second limit; for Codex, review the changed handler in `/hooks` again.
+The run fails on any operational error, unsafe allow, false block, audit mismatch, or database corruption. Each hook is a separate Python process, so latency under simultaneous load depends mainly on CPU cores. Installed hooks allow 60 seconds. After upgrading, rerun `verix init --hooks` for Claude Code, or `verix init --hooks --agent codex` for Codex, to replace the earlier five-second limit. Then review the changed Codex handler in `/hooks` again.
 
 ## Integration contracts
 

@@ -205,7 +205,11 @@ def test_initialized_policy_ignores_only_python_layout(project, after, expected)
 
 def test_policies_without_the_setting_keep_exact_comparison(project):
     project.write(".verix.yml", "mode: blocking\n")
-    assert policy.load(project.root / ".verix.yml")["ignore_python_formatting"] is False
+    project.engine.policy = policy.load(project.root / ".verix.yml")
+    project.write("limits.py", "LIMIT = 10\n")
+    node = project.claim("limits.py")
+    project.write("limits.py", "LIMIT=10\n")
+    assert project.state(node) == "suspect"
 
 
 # Git states agents leave behind.
@@ -347,7 +351,9 @@ def test_scope_is_local_and_receipts_keep_their_contract(project):
     receipts.validate(receipt)
 
 
-@pytest.mark.parametrize("target", ["", "  ", "/etc/*", "../x", "a/../../x", "./a", "a\\b"])
+@pytest.mark.parametrize(
+    "target", ["", "  ", "/etc/*", "../x", "a/../../x", "./a", "a\\b", "C:/src/*", "C:src"]
+)
 def test_invalid_scopes_are_rejected(project, target):
     with pytest.raises(VerixError):
         project.claim("a.py", targets=[target])
@@ -479,14 +485,67 @@ def test_writers_wait_for_a_busy_database_instead_of_failing(project):
         other.close()
 
 
-def test_hooks_do_not_hold_the_write_lock_during_git_work(project):
+@pytest.mark.parametrize("change", ["file", "revision"])
+def test_evidence_changed_while_waiting_for_the_lock_is_not_allowed(project, change):
+    project.engine.policy.update(mode="blocking", risk={"*": "high"})
+    node = project.claim("a.py")
+    project.complete()
+    if change == "revision":
+        # A reaffirmed claim is bound to the revision, so a new commit must expire it.
+        project.write("a.py", "VALUE = 2\n")
+        project.engine.verify(project.session, node, reaffirm=True)
+    original = project.engine.decide
+    verdicts = []
+
+    def waiting(*args, **kwargs):
+        decision = original(*args, **kwargs)
+        if not verdicts:
+            if change == "file":
+                project.write("a.py", "VALUE = 2\n")
+            else:
+                project.git("commit", "--allow-empty", "-qm", "moved")
+        verdicts.append(decision["verdict"])
+        return decision
+
+    project.engine.decide = waiting
+    result = claude.handle(project.engine, project.hook("PreToolUse", "Edit", "b.py"))
+    assert verdicts == ["allow", "block"]
+    assert result["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_constant_change_is_evaluated_once_while_holding_the_lock(project):
+    project.claim("a.py")
+    project.complete()
+    original = project.engine.decide
+    held = []
+
+    def unstable(*args, **kwargs):
+        decision = original(*args, **kwargs)
+        held.append(project.engine.store.db.in_transaction)
+        project.write("a.py", f"VALUE = {len(held) + 10}\n")
+        return decision
+
+    project.engine.decide = unstable
+    result = claude.handle(project.engine, project.hook("PreToolUse", "Edit", "b.py"))
+    assert held == [False] * claude.ATTEMPTS + [True]
+    assert "Verix verify" in result["hookSpecificOutput"]["additionalContext"]
+
+
+def test_rejected_events_leave_no_session_behind(project):
+    with pytest.raises(VerixError):
+        claude.handle(project.engine, project.hook("PreToolUse", "Edit", "../x", session="new"))
+    assert not project.engine.store.exists("new")
+
+
+def test_hooks_hold_the_write_lock_only_to_confirm_the_revision(project):
     project.claim("a.py")
     project.complete()
     original = project.engine.repo.git
     locked = []
 
     def observed(*args):
-        locked.append(project.engine.store.db.in_transaction)
+        if project.engine.store.db.in_transaction:
+            locked.append(args[0])
         return original(*args)
 
     project.engine.repo.git = observed
@@ -494,7 +553,8 @@ def test_hooks_do_not_hold_the_write_lock_during_git_work(project):
     claude.handle(project.engine, project.hook("PreToolUse", "Read", "a.py", "r"))
     claude.handle(project.engine, project.hook("PostToolUse", "Read", "a.py", "r", **content))
     claude.handle(project.engine, project.hook("PreToolUse", "Edit", "b.py", "e"))
-    assert locked and not any(locked)
+    # Every agent in the repository queues behind this lock.
+    assert locked == ["rev-parse"]
 
 
 def test_claim_added_during_evaluation_forces_a_fresh_decision(project):
@@ -632,6 +692,33 @@ def test_reinstall_upgrades_old_timeout_without_duplicates(project, agent):
     for event, entries in upgraded["hooks"].items():
         assert entries[0] == current["hooks"][event][0]
         assert entries[1:] == [{"hooks": [{"type": "command", "command": "other-tool"}]}]
+
+
+def test_reinstall_replaces_other_interpreters_and_duplicates_only(project):
+    claude.install(project.root)
+    target = project.root / ".claude" / "settings.local.json"
+    data = json.loads(target.read_text())
+    current = data["hooks"]["PreCompact"][0]
+    old = {"type": "command", "command": "/old/python -m verix hook", "timeout": 5}
+    other = {"type": "command", "command": "other-tool"}
+    data["hooks"]["PreCompact"] = [
+        {"hooks": 1},
+        {"hooks": [old, other]},
+        {"hooks": [old]},
+        current,
+    ]
+    target.write_text(json.dumps(data))
+    claude.install(project.root)
+    entries = json.loads(target.read_text())["hooks"]["PreCompact"]
+    assert entries == [{"hooks": 1}, current, {"hooks": [other]}]
+
+
+def test_configured_check_starting_with_cat_keeps_completeness(project):
+    project.engine.policy["checks"] = {"show": ["cat", "a.py"]}
+    project.engine.start("codex", "codex")
+    project.complete()
+    assert codex.handle(project.engine, codex_payload(project, "cat a.py")) == {}
+    assert not project.engine.store.session("codex")["incomplete"]
 
 
 def test_hook_without_tool_name_reports_a_clean_error(project):

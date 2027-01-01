@@ -62,18 +62,18 @@ def handle(engine, payload):
     if not isinstance(command, str):
         return _unsupported(engine, session, event, "Verix: unsupported tool input")
     if tool == "Bash":
-        # shortcut: only literal full-file cat is captured; add native readers after live tests.
         words = _literal(command)
+        if words and words in engine.policy["checks"].values():
+            # The operator reviewed this exact command; it supplies no evidence of its own.
+            engine.start("codex", session)
+            return {}
+        # shortcut: only literal full-file cat is captured; add native readers after live tests.
         paths = words[2:] if words[:2] == ["cat", "--"] else words[1:]
         if words[:1] == ["cat"] and len(paths) == 1 and not paths[0].startswith("-"):
             translated = {**payload, "tool_name": "Read", "tool_input": {"file_path": paths[0]}}
             if event == "PostToolUse":
                 translated["tool_response"] = {"file": {"content": payload.get("tool_response")}}
             deliver(engine, "codex", [translated], incomplete=event == "PreToolUse")
-            return {}
-        if words and words in engine.policy["checks"].values():
-            # The operator reviewed this exact command; it supplies no evidence of its own.
-            engine.start("codex", session)
             return {}
     elif tool == "apply_patch":
         lines = command.splitlines()

@@ -156,12 +156,14 @@ def simulate(agents: int, layout: str, timeout: float) -> dict:
             "failure_samples": sorted({f.split(": ", 1)[-1] for f in failures})[:5],
             "unsafe_allows": unsafe,
             "false_blocks": false_blocks,
+            "unrecognized_responses": verdicts.count("error"),
             "audit_replays": replays,
             "audit_mismatches": mismatches,
             "database_corruption": corrupt,
             "passed": not failures
             and not unsafe
             and not false_blocks
+            and "error" not in verdicts
             and not mismatches
             and not corrupt
             and replays == agents,

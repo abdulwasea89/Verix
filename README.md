@@ -111,7 +111,7 @@ verix verify CLAIM_ID --session SESSION_ID --reaffirm
 verix check --session SESSION_ID --path README.md
 ```
 
-Add `--affects 'auth/*'` to `claim add` when a claim supports only some edits, so a change to its evidence does not hold unrelated work.
+Add `--affects 'auth/*'` to `claim add` when a claim supports only some edits. Local checks of other paths then ignore it, but those paths still need claims of their own, and merge and PR checks always consider the whole session.
 
 If the claim is wrong, start a fresh session with corrected claims and current evidence. Later evidence, revision, or policy changes expire successful verification. PR receipts require fresh reads and claims; local reaffirmations are not exported as approvals.
 

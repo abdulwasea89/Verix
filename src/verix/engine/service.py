@@ -1,6 +1,7 @@
 """Local evidence lifecycle and revision-bound action decisions."""
 
 import json
+from pathlib import PureWindowsPath
 import subprocess
 from uuid import uuid4
 
@@ -37,11 +38,11 @@ class Engine:
             index_modes=index_modes,
         )
 
-    def start(self, agent: str, session: str | None = None, base: str | None = None) -> str:
+    def start(self, agent: str, session: str | None = None) -> str:
         session = session or identifier()
         if self.store.exists(session):
             return session
-        base = base or self.repo.revision()
+        base = self.repo.revision()
         with self.store.transaction():
             self.store.db.execute(
                 "INSERT OR IGNORE INTO sessions(id,base,agent) VALUES(?,?,?)",
@@ -87,7 +88,13 @@ class Engine:
             raise VerixError("A nonempty claim, decision, or action is required")
         for target in targets or []:
             parts = target.split("/")
-            if not target.strip() or "\\" in target or parts[0] == "" or {".", ".."} & set(parts):
+            if (
+                not target.strip()
+                or "\\" in target
+                or parts[0] == ""
+                or {".", ".."} & set(parts)
+                or PureWindowsPath(target).drive
+            ):
                 raise VerixError("Affected paths must be repository-relative patterns using /")
         nodes = self.store.nodes(session)
         sources = list(parents)
@@ -107,6 +114,18 @@ class Engine:
             sources.append(next(row[0] for row in rows if row[0] in observations))
         if any(parent not in nodes for parent in sources):
             raise VerixError("Parent evidence must belong to this session")
+        return self.link(session, kind, text, sources, alternative, targets)
+
+    def link(
+        self,
+        session: str,
+        kind: str,
+        text: str,
+        sources: list[str],
+        alternative: bool = False,
+        targets: list[str] | None = None,
+    ) -> str:
+        """Store a dependent node whose sources the caller has already validated."""
         node = identifier()
         groups = [[source] for source in sources] if alternative else ([sources] if sources else [])
         with self.store.transaction():
@@ -306,9 +325,27 @@ class Engine:
                 for node in considered
                 if report["states"][node] != "valid"
             ],
-            "limits": "Session-wide checks; unseen dependencies and bypassed tools are not covered",
+            "limits": (
+                "Whole-session check; "
+                if action == "merge"
+                else "Claims scoped to other paths are not considered; "
+            )
+            + "unseen dependencies and bypassed tools are not covered",
         }
         return decision
+
+    def unchanged(self, decision: dict) -> bool:
+        """Confirm that a worktree decision still matches the revision and every observed file."""
+        if self.repo.revision() != decision["bound_revision"]:
+            return False
+        recorded = [
+            (self.store.node(node)["path"], fingerprint)
+            for node, fingerprint in decision["fingerprints"].items()
+        ]
+        paths = sorted({path for path, _ in recorded})
+        modes = self.repo.index_modes(paths) if WINDOWS else None
+        current = {path: self.fingerprint(path, index_modes=modes) for path in paths}
+        return all(current[path] == fingerprint for path, fingerprint in recorded)
 
     def verify(
         self, session: str, node: str, reaffirm: bool = False, check: str | None = None

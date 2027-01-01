@@ -79,9 +79,14 @@ class Store:
         return bool(self.db.execute("SELECT 1 FROM sessions WHERE id=?", (session,)).fetchone())
 
     def snapshot(self, session: str):
-        """Session state that a decision depends on, or None before the session exists."""
-        row = self.db.execute("SELECT incomplete FROM sessions WHERE id=?", (session,)).fetchone()
-        return None if row is None else (row["incomplete"], self.nodes(session))
+        """Stored session state that a decision depends on, left undecoded for cheap comparison."""
+        rows = self.db.execute("SELECT id, data FROM nodes WHERE session=? ORDER BY id", (session,))
+        return self.session(session)["incomplete"], [tuple(row) for row in rows]
+
+    def node(self, node: str) -> dict:
+        return json.loads(
+            self.db.execute("SELECT data FROM nodes WHERE id=?", (node,)).fetchone()[0]
+        )
 
     def nodes(self, session: str) -> dict:
         self.session(session)

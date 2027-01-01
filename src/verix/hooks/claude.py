@@ -11,6 +11,12 @@ from verix.engine.service import identifier, relevant
 
 # Agents may ignore a timed-out hook, so allow time for a busy machine to answer.
 TIMEOUT_SECONDS = 60
+ATTEMPTS = 3
+
+
+def _installed(handler, subcommand: str) -> bool:
+    command = handler.get("command") if isinstance(handler, dict) else None
+    return isinstance(command, str) and command.endswith(f" -m verix {subcommand}")
 
 
 def install(root, agent="claude-code"):
@@ -44,19 +50,20 @@ def install(root, agent="claude-code"):
         entries = hooks.setdefault(event, [])
         if not isinstance(entries, list):
             raise VerixError(f"Agent {event} hooks must be a list")
-        # Replace an earlier Verix entry so reinstalling upgrades it instead of running it twice.
-        ours = [
-            index
-            for index, existing in enumerate(entries)
-            if isinstance(existing, dict)
-            and existing.get("matcher") == matcher
-            and [h.get("command") for h in existing.get("hooks") or [] if isinstance(h, dict)]
-            == [command]
-        ]
-        if ours:
-            entries[ours[0]] = entry
-        else:
-            entries.append(entry)
+        # Replace earlier Verix handlers, even from another interpreter, so none run twice.
+        kept, position = [], None
+        for existing in entries:
+            handlers = existing.get("hooks") if isinstance(existing, dict) else None
+            if isinstance(handlers, list):
+                others = [h for h in handlers if not _installed(h, subcommand)]
+                if len(others) < len(handlers):
+                    position = len(kept) if position is None else position
+                    if not others:
+                        continue
+                    existing = {**existing, "hooks": others}
+            kept.append(existing)
+        kept.insert(len(kept) if position is None else position, entry)
+        hooks[event] = kept
     with tempfile.NamedTemporaryFile(dir=directory, suffix=".json", delete=False) as output:
         temporary = Path(output.name)
     try:
@@ -88,21 +95,30 @@ def handle(engine, payload: dict) -> dict:
 
 
 def deliver(engine, agent: str, payloads: list[dict], incomplete: bool = False) -> list[dict]:
-    """Apply one session's tool events atomically, keeping Git and file reads outside the lock."""
+    """Apply one session's tool events atomically, keeping most Git and file work outside the lock."""
+    targets = [_target(engine, payload) for payload in payloads]
     session = payloads[0]["session_id"]
-    base = None if engine.store.exists(session) else engine.repo.revision()
-    before = engine.store.snapshot(session)
-    prepared = [_prepare(engine, payload) for payload in payloads]
-    with engine.store.transaction():
-        # Concurrent tools in one session can add claims; stale decisions are evaluated again.
-        current = before is not None and engine.store.snapshot(session) == before
-        engine.start(agent, session, base)
-        if incomplete:
-            engine.store.db.execute("UPDATE sessions SET incomplete=1 WHERE id=?", (session,))
-        return [
-            _commit(engine, payload, work if current else {**work, "decision": None})
-            for payload, work in zip(payloads, prepared)
-        ]
+    engine.start(agent, session)
+    for attempt in range(ATTEMPTS):
+        before = engine.store.snapshot(session)
+        prepared = [_prepare(engine, *pair) for pair in zip(payloads, targets)]
+        decisions = [work["decision"] for work in prepared if "decision" in work]
+        with engine.store.transaction():
+            # Waiting for the lock can outlast the evidence, so confirm it before committing.
+            current = not decisions or (
+                engine.store.snapshot(session) == before
+                and all(d["fingerprints"] == decisions[0]["fingerprints"] for d in decisions)
+                and all(d["bound_revision"] == decisions[0]["bound_revision"] for d in decisions)
+                and engine.unchanged(decisions[0])
+            )
+            if not current and attempt + 1 < ATTEMPTS:
+                continue
+            if not current:
+                # Constant change would retry forever; evaluate once while writers are held.
+                prepared = [_prepare(engine, *pair) for pair in zip(payloads, targets)]
+            if incomplete:
+                engine.store.db.execute("UPDATE sessions SET incomplete=1 WHERE id=?", (session,))
+            return [_commit(engine, *triple) for triple in zip(payloads, targets, prepared)]
 
 
 def _event(engine, key):
@@ -110,7 +126,7 @@ def _event(engine, key):
     return json.loads(row[0]) if row else None
 
 
-def _prepare(engine, payload: dict) -> dict:
+def _target(engine, payload: dict) -> dict:
     event, session, tool = (
         payload.get(key) for key in ("hook_event_name", "session_id", "tool_name")
     )
@@ -121,8 +137,14 @@ def _prepare(engine, payload: dict) -> dict:
     if tool not in ("Read", "Edit", "Write"):
         raise VerixError("Unsupported hook tool")
     path = engine.repo.path(inputs.get("file_path", ""))
-    work = {"path": path, "key": f"{session}:{event}:{event_id}"}
-    if _event(engine, work["key"]) is not None:
+    return {"path": path, "key": f"{session}:{event}:{event_id}"}
+
+
+def _prepare(engine, payload: dict, target: dict) -> dict:
+    event, session, tool = (payload[key] for key in ("hook_event_name", "session_id", "tool_name"))
+    inputs, event_id, path = payload["tool_input"], payload["tool_use_id"], target["path"]
+    work = {}
+    if _event(engine, target["key"]) is not None:
         return work
     if event == "PreToolUse" and tool == "Read":
         work["read"] = {
@@ -151,15 +173,20 @@ def _prepare(engine, payload: dict) -> dict:
             expected=current,
             expected_revision=before["revision"] if complete else None,
         )
-    elif event == "PreToolUse" and engine.store.exists(session):
+    elif event == "PreToolUse":
         work["decision"] = engine.decide(session, path, tool.lower())
+        work["parents"] = [
+            key
+            for key, value in engine.store.nodes(session).items()
+            if value["kind"] in ("claim", "decision") and relevant(value, path)
+        ]
     return work
 
 
-def _commit(engine, payload: dict, work: dict) -> dict:
+def _commit(engine, payload: dict, target: dict, work: dict) -> dict:
     event, session, tool = (payload[key] for key in ("hook_event_name", "session_id", "tool_name"))
-    path, event_id = work["path"], payload["tool_use_id"]
-    previous = _event(engine, work["key"])
+    path, event_id = target["path"], payload["tool_use_id"]
+    previous = _event(engine, target["key"])
     if previous is not None:
         return previous
     if tool == "Read" and event == "PreToolUse":
@@ -169,19 +196,9 @@ def _commit(engine, payload: dict, work: dict) -> dict:
         engine.store.add(session, "observation", node, work["observation"])
         result = {"observation": node}
     elif event == "PreToolUse":
-        decision = work.get("decision") or engine.decide(session, path, tool.lower())
-        verdict = engine.record(decision)["verdict"]
-        action_id = engine.claim(
-            session,
-            f"Proposed {tool} of {path}",
-            [],
-            [
-                key
-                for key, value in engine.store.nodes(session).items()
-                if value["kind"] in ("claim", "decision") and relevant(value, path)
-            ],
-            kind="action",
-            targets=[path],
+        verdict = engine.record(work["decision"])["verdict"]
+        action_id = engine.link(
+            session, "action", f"Proposed {tool} of {path}", work["parents"], targets=[path]
         )
         engine.store.db.execute(
             "INSERT INTO events VALUES(?,?,?)",
@@ -200,13 +217,11 @@ def _commit(engine, payload: dict, work: dict) -> dict:
     else:
         action = _event(engine, f"action:{session}:{event_id}")
         if action:
-            node = engine.store.nodes(session)[action["node"]]
             engine.store.update(
-                action["node"],
-                {k: v for k, v in {**node, "executed": True}.items() if k not in ("id", "kind")},
+                action["node"], {**engine.store.node(action["node"]), "executed": True}
             )
         result = {"executed": path, "tool": tool}
     engine.store.db.execute(
-        "INSERT INTO events VALUES(?,?,?)", (work["key"], session, json.dumps(result))
+        "INSERT INTO events VALUES(?,?,?)", (target["key"], session, json.dumps(result))
     )
     return result
