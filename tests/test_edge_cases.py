@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+from unittest.mock import patch
 
 import pytest
 
@@ -253,7 +254,7 @@ def test_file_replaced_by_symlink_fails_closed(project):
         project.engine.analyze(project.session)
 
 
-def test_merge_conflict_markers_make_evidence_suspect(project):
+def test_merge_conflict_is_never_treated_as_current_evidence(project):
     node = project.claim("a.py")
     start = project.git("rev-parse", "--abbrev-ref", "HEAD").strip()
     project.git("checkout", "-qb", "peer")
@@ -265,7 +266,12 @@ def test_merge_conflict_markers_make_evidence_suspect(project):
     with pytest.raises(subprocess.CalledProcessError):
         project.git("merge", "peer")
     assert b"<<<<<<<" in (project.root / "a.py").read_bytes()
-    assert project.state(node) == "suspect"
+    # Windows takes file modes from the index, which has no single answer during a conflict.
+    with patch("verix.engine.service.WINDOWS", True):
+        with pytest.raises(VerixError, match="Resolve Git index conflicts"):
+            project.state(node)
+    if os.name != "nt":
+        assert project.state(node) == "suspect"
 
 
 def test_untracked_and_ignored_evidence(project):
