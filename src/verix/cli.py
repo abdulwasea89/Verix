@@ -44,6 +44,13 @@ def parser(hook_only=False):
     claim.add_argument("--evidence", action="append", default=[])
     claim.add_argument("--parent", action="append", default=[])
     claim.add_argument("--alternative", action="store_true")
+    claim.add_argument(
+        "--affects",
+        action="append",
+        default=[],
+        metavar="PATTERN",
+        help="limit this claim to edits of matching paths; repeatable (default: every path)",
+    )
     for name in ("report", "analyze", "check"):
         sub = commands.add_parser(name)
         sub.add_argument("--session", required=True)
@@ -86,7 +93,7 @@ def run(args, engine):
         if not target.exists():
             with target.open("x") as output:
                 output.write(
-                    "version: 1\nmode: advisory\nrisk:\n  'auth/*': high\nexclude: ['.env*', '.verix/*']\nchecks: {}\n"
+                    "version: 1\nmode: advisory\nrisk:\n  'auth/*': high\nexclude: ['.env*', '*/.env*', '.verix/*']\nchecks: {}\nignore_python_formatting: true\n"
                 )
         if args.hooks:
             from verix.hooks.claude import install
@@ -109,7 +116,12 @@ def run(args, engine):
     if args.command == "claim":
         return {
             "claim": engine.claim(
-                args.session, args.text, args.evidence, args.parent, args.alternative
+                args.session,
+                args.text,
+                args.evidence,
+                args.parent,
+                args.alternative,
+                targets=args.affects,
             )
         }
     if args.command in ("report", "analyze"):

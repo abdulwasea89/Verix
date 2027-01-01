@@ -18,7 +18,8 @@ Start Codex from the repository root. Enable the hooks feature if disabled in ex
 - Native `apply_patch` checks every added, updated, deleted, and moved target before execution. A denied target denies the whole tool call. Only a recognized successful response marks actions executed.
 - Register claims with `verix claim add --session SESSION_ID --evidence path "claim"`. The hook payload supplies the native Codex session ID; session rows also identify the agent as `codex`.
 - Every read and unsupported command marks completeness unknown. After reviewing capture, run `verix session complete --session SESSION_ID --ack-limitations`. Fresh reads alone do not reaffirm old claims: review them and use `verix verify CLAIM_ID --session SESSION_ID --reaffirm`.
-- Begin with advisory policy. Blocking policy denies unsupported commands, including ordinary shell tests, pipes, partial readers, and shell edits. Use the established explicit verification commands from an operator terminal.
+- A Bash command whose words exactly match an entry under `checks` in `.verix.yml` runs in blocking mode and leaves completeness unchanged. Extra arguments, variables, pipes, redirects, and chained commands do not match. Checks run with your privileges, so review them as code. This path has automated tests but no live Codex run yet.
+- Begin with advisory policy. Blocking policy denies other unsupported commands, including unconfigured shell tests, pipes, partial readers, and shell edits.
 
 This deliberately narrow adapter rejects non-root working directories and unsafe paths. It does not infer claims, parse arbitrary shell programs, or provide a security boundary. Hook failures, disabled hooks, and tools outside native hook coverage require operational monitoring.
 

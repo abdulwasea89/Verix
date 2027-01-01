@@ -78,15 +78,22 @@ def validate(data: dict) -> dict:
             parents[key] = sources
         else:
             raise VerixError("Unknown node kind")
-    # Kahn's algorithm rejects cycles without recursion on untrusted input.
-    done = set()
-    while len(done) < len(nodes):
-        ready = {
-            key for key, sources in parents.items() if key not in done and set(sources) <= done
-        }
-        if not ready:
-            raise VerixError("Receipt contains a cycle")
-        done |= ready
+    # Kahn's algorithm rejects cycles in linear time without recursion on untrusted input.
+    waiting = {key: len(set(sources)) for key, sources in parents.items()}
+    children = {key: [] for key in nodes}
+    for key, sources in parents.items():
+        for source in set(sources):
+            children[source].append(key)
+    ready = [key for key, count in waiting.items() if not count]
+    done = 0
+    while ready:
+        done += 1
+        for child in children[ready.pop()]:
+            waiting[child] -= 1
+            if not waiting[child]:
+                ready.append(child)
+    if done < len(nodes):
+        raise VerixError("Receipt contains a cycle")
     return data
 
 
@@ -103,6 +110,7 @@ def export(engine, session: str) -> dict:
     nodes = engine.store.nodes(session)
     for node in nodes.values():
         node.pop("verification", None)
+        node.pop("targets", None)  # Merge checks cover the whole session, so scopes stay local.
         if node["kind"] == "observation" and engine.policy["exclude"]:
             from verix.engine.policy import excluded
 

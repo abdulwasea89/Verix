@@ -59,18 +59,18 @@ class HookTests(unittest.TestCase):
 
     def test_race_between_post_read_validation_and_persistence_is_rejected(self):
         handle(self.engine, self.payload)
-        observe = self.engine.observe
+        capture = self.engine.capture
 
         def changed(*args, **kwargs):
             (self.root / "a.py").write_text("VALUE = 2\n")
-            return observe(*args, **kwargs)
+            return capture(*args, **kwargs)
 
         post = {
             **self.payload,
             "hook_event_name": "PostToolUse",
             "tool_response": {"file": {"content": "VALUE = 1\n"}},
         }
-        with patch.object(self.engine, "observe", side_effect=changed):
+        with patch.object(self.engine, "capture", side_effect=changed):
             with self.assertRaisesRegex(VerixError, "changed before capture"):
                 handle(self.engine, post)
         self.assertEqual(self.engine.store.nodes("session"), {})

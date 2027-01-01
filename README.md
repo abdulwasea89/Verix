@@ -111,6 +111,8 @@ verix verify CLAIM_ID --session SESSION_ID --reaffirm
 verix check --session SESSION_ID --path README.md
 ```
 
+Add `--affects 'auth/*'` to `claim add` when a claim supports only some edits, so a change to its evidence does not hold unrelated work.
+
 If the claim is wrong, start a fresh session with corrected claims and current evidence. Later evidence, revision, or policy changes expire successful verification. PR receipts require fresh reads and claims; local reaffirmations are not exported as approvals.
 
 ## Use with Codex
@@ -134,7 +136,7 @@ This merges `.codex/hooks.json` and creates a minimal `.codex/config.toml` enabl
 
 The adapter captures single literal `cat path` reads and checks every native `apply_patch` target. Claims remain explicit. Hook sessions use Codex's native `session_id`, which is separate from a session created with `verix session start`.
 
-Start in advisory mode. Reads and unsupported commands mark capture incomplete; blocking mode denies unsupported commands, including ordinary shell tests and shell edits. Keep the installed Python interpreter available. [Codex setup and live evidence](docs/codex.md) explain the supported workflow and limits; Linux repository-file discovery and interactive trust were exercised in the acceptance work; broader native coverage remains limited.
+Start in advisory mode. Reads and unsupported commands mark capture incomplete; blocking mode denies unsupported commands, including shell edits and any test command not listed under `checks` in `.verix.yml`. Keep the installed Python interpreter available. [Codex setup and live evidence](docs/codex.md) explain the supported workflow and limits; Linux repository-file discovery and interactive trust were exercised in the acceptance work; broader native coverage remains limited.
 
 Claude Code users can install its adapter with `verix init --hooks`. See [operations](docs/usage.md) for integration details.
 
@@ -142,7 +144,7 @@ Claude Code users can install its adapter with `verix init --hooks`. See [operat
 
 `verix init` defaults to **advisory** mode: hook and CI findings are reported without blocking work. Local `verix check` still returns the verdict's exit code. To enforce findings, set `mode: blocking` in `.verix.yml`.
 
-Policy supports path-based risk, excluded files, optional Python formatting normalization, and explicitly invoked verification commands. Unmatched paths have medium risk; the highest matching risk wins. Use [configuration and recovery](docs/usage.md) for examples. Review configured commands before executing them.
+Policy supports path-based risk, excluded files, Python formatting normalization (on in new policies), and explicitly invoked verification commands. Unmatched paths have medium risk; the highest matching risk wins. Use [configuration and recovery](docs/usage.md) for examples. Review configured commands before executing them.
 
 ## GitHub pull request checks
 

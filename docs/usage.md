@@ -13,22 +13,29 @@ risk:
   'docs/*': low
 exclude:
   - '.env*'
+  - '*/.env*'
   - '.verix/*'
   - 'secrets/*'
-ignore_python_formatting: false
+ignore_python_formatting: true
 checks:
   auth: ['python', '-m', 'pytest', 'tests/test_auth.py']
 ```
 
-The highest matching risk wins; unmatched paths are medium. Path patterns use Python fnmatch semantics, including `*` matching `/`. Blocking is explicit opt-in. Review configured commands as code before running verification: they execute without a shell but with your local privileges. Timeouts are 60 seconds and output is discarded to avoid persisting secrets.
+The highest matching risk wins; unmatched paths are medium. Path patterns use Python fnmatch semantics, including `*` matching `/`. A pattern equal to the whole path also matches literally, so `app/[id]/page.tsx` protects that file. Blocking is explicit opt-in. Review configured commands as code before running verification: they execute without a shell but with your local privileges. Timeouts are 60 seconds and output is discarded to avoid persisting secrets.
 
-Current checks conservatively consider all claims/decisions/actions in a session, rather than infer which claims a target file depends on. Use separate sessions for unrelated work. Alternative evidence sources require `claim add --alternative`; without it all listed sources are required. Use repeated `--parent` arguments for transitive relationships. No automatic semantic inference is performed.
+By default, checks conservatively consider every claim, decision, and pending action in a session, rather than infer which claims a target file depends on. Limit a claim to the edits it supports with `--affects`, which takes the same patterns as policy and can be repeated:
+
+```sh
+verix claim add "Login uses JWT" --session SESSION_ID --evidence auth/login.py --affects 'auth/*'
+```
+
+A stale scoped claim no longer holds edits elsewhere. A path that no claim covers is unresolved, not allowed. Scope matching ignores case, and a scoped claim still inherits stale parents. Merge and PR checks always consider the whole session, and receipts omit scopes. A scope that is too narrow can hide a real dependency, so omit it when unsure. Alternative evidence sources require `claim add --alternative`; without it all listed sources are required. Use repeated `--parent` arguments for transitive relationships. No automatic semantic inference is performed.
 
 A claim without evidence is unknown. `session complete --ack-limitations` acknowledges the operator's capture assessment; it does not prove hidden dependencies are covered. Low-risk unknown evidence may be allowed by policy with an explicit incomplete input in the decision; medium/high risk remains unresolved.
 
 ## Optional Python formatting normalization
 
-`ignore_python_formatting: true` retains exact content hashes and additionally records a Python AST digest when capturing a `.py` file. If bytes change but the parsed structure and Git mode match, the observation remains supported under that policy. It ignores whitespace and ordinary comments, but preserves docstrings and type comments. Invalid syntax, files above 1 MB, and other languages fall back to exact hashes. Enabling the option requires fresh reads; old receipts without AST digests remain conservative. The option is off by default because source-sensitive tooling can depend on formatting. This does not prove semantic correctness.
+`ignore_python_formatting: true` retains exact content hashes and additionally records a Python AST digest when capturing a `.py` file. If bytes change but the parsed structure and Git mode match, the observation remains supported under that policy. It ignores whitespace and ordinary comments, but preserves docstrings and type comments. Invalid syntax, files above 1 MB, and other languages fall back to exact hashes. Enabling the option requires fresh reads; old receipts without AST digests remain conservative. `verix init` turns the option on in new policies. A policy that omits it keeps exact-byte comparison, because source-sensitive tooling can depend on formatting. With it on, a claim about a comment is not rechecked when that comment changes. This does not prove semantic correctness.
 
 Successful verifications are bound to the complete policy hash as well as evidence/revisions. Editing the policy expires those approvals.
 
@@ -65,12 +72,23 @@ Configure branch protection to require the check and require an up-to-date branc
 - Missing revisions: fetch the required history; shallow clones cannot analyze unavailable objects.
 - Unknown evidence: capture a full file read, register a new evidence-backed claim, and inspect session completeness.
 - Malformed policy: fix the reported field or YAML line; configuration errors do not become successful checks.
-- Locked SQLite: finish other writers and retry. Do not delete the database while a process is using it.
+- Locked SQLite: writers wait up to 45 seconds for each other. If that is exceeded, finish other writers and retry. Do not delete the database while a process is using it.
 - Corrupt/unsupported database: preserve a backup and investigate. There is no destructive automatic reset or downgrade.
 - Repeated receipt import: use a fresh analysis checkout; receipt IDs intentionally cannot overwrite prior evidence.
 - Hook failure: inspect stderr. The adapter exits 2 on operational failures, so a protected edit can be held even in advisory mode; policy findings remain advisory unless blocking was configured.
 
 Keep a private backup of `.verix/` if audit history matters. SQLite schema version 1 is supported; future schema migrations must be added before changing it. Do not manually edit audit records. `verix replay AUDIT_ID` reruns the saved policy inputs, not Git commands or tests.
+
+## Running many agents
+
+Agents can share one checkout or use separate Git worktrees; each worktree has its own database. Hooks read files and call Git before taking the database write lock, then re-evaluate if the session changed meanwhile. Measure your own machine with simulated agents and real hook processes:
+
+```sh
+python scripts/stress_agents.py --agents 200 500
+python scripts/stress_agents.py --agents 200 --layout worktrees
+```
+
+The run fails on any operational error, unsafe allow, false block, audit mismatch, or database corruption. Each hook is a separate Python process, so latency under simultaneous load depends mainly on CPU cores. Installed hooks allow 60 seconds. After upgrading, rerun `verix init --hooks` to replace the earlier five-second limit; for Codex, review the changed handler in `/hooks` again.
 
 ## Integration contracts
 

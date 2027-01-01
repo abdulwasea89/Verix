@@ -22,6 +22,10 @@ PRAGMA user_version=1;
 """
 
 
+# Hundreds of hook processes can queue for one short write; waiting is safer than failing.
+BUSY_SECONDS = 45
+
+
 class Store:
     def __init__(self, root: Path):
         folder = root / ".verix"
@@ -31,7 +35,7 @@ class Store:
         target = folder / "state.sqlite3"
         if target.is_symlink():
             raise VerixError("Database cannot be a symlink")
-        self.db = sqlite3.connect(target, timeout=5)
+        self.db = sqlite3.connect(target, timeout=BUSY_SECONDS)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
         current = self.db.execute("PRAGMA user_version").fetchone()[0]
@@ -70,6 +74,14 @@ class Store:
         if row is None:
             raise VerixError("Unknown session; run verix session start")
         return dict(row)
+
+    def exists(self, session: str) -> bool:
+        return bool(self.db.execute("SELECT 1 FROM sessions WHERE id=?", (session,)).fetchone())
+
+    def snapshot(self, session: str):
+        """Session state that a decision depends on, or None before the session exists."""
+        row = self.db.execute("SELECT incomplete FROM sessions WHERE id=?", (session,)).fetchone()
+        return None if row is None else (row["incomplete"], self.nodes(session))
 
     def nodes(self, session: str) -> dict:
         self.session(session)

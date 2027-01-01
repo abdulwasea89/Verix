@@ -9,6 +9,14 @@ from verix.engine.git import WINDOWS, Repository, VerixError, equivalent
 from verix.engine.store import Store
 
 
+def relevant(node: dict, path: str) -> bool:
+    """Unscoped claims affect every path; matching ignores case so scope errors stay cautious."""
+    targets = node.get("targets")
+    return not targets or any(
+        policy.matches(path.casefold(), target.casefold()) for target in targets
+    )
+
+
 def identifier() -> str:
     return uuid4().hex
 
@@ -29,26 +37,22 @@ class Engine:
             index_modes=index_modes,
         )
 
-    def start(self, agent: str, session: str | None = None) -> str:
+    def start(self, agent: str, session: str | None = None, base: str | None = None) -> str:
         session = session or identifier()
+        if self.store.exists(session):
+            return session
+        base = base or self.repo.revision()
         with self.store.transaction():
-            if self.store.db.execute("SELECT 1 FROM sessions WHERE id=?", (session,)).fetchone():
-                return session
             self.store.db.execute(
                 "INSERT OR IGNORE INTO sessions(id,base,agent) VALUES(?,?,?)",
-                (session, self.repo.revision(), agent),
+                (session, base, agent),
             )
         return session
 
-    def observe(
-        self,
-        session: str,
-        path: str,
-        complete: bool = True,
-        *,
-        expected=None,
-        expected_revision=None,
-    ) -> str:
+    def capture(
+        self, path: str, complete: bool = True, *, expected=None, expected_revision=None
+    ) -> dict:
+        """Fingerprint a read without touching the database."""
         path = self.repo.path(path)
         if policy.excluded(self.policy, path):
             raise VerixError("Evidence path excluded by policy")
@@ -60,14 +64,13 @@ class Engine:
             raise VerixError("Revision changed during capture; retry")
         if expected is not None and not equivalent(fingerprint, expected):
             raise VerixError("Read evidence changed before capture; retry")
+        return {"path": path, "revision": base, "fingerprint": fingerprint, "complete": complete}
+
+    def observe(self, session: str, path: str, complete: bool = True) -> str:
+        observation = self.capture(path, complete)
         node = identifier()
         with self.store.transaction():
-            self.store.add(
-                session,
-                "observation",
-                node,
-                {"path": path, "revision": base, "fingerprint": fingerprint, "complete": complete},
-            )
+            self.store.add(session, "observation", node, observation)
         return node
 
     def claim(
@@ -78,9 +81,14 @@ class Engine:
         parents: list[str],
         alternative: bool = False,
         kind: str = "claim",
+        targets: list[str] | None = None,
     ) -> str:
         if kind not in ("claim", "decision", "action") or not text.strip():
             raise VerixError("A nonempty claim, decision, or action is required")
+        for target in targets or []:
+            parts = target.split("/")
+            if not target.strip() or "\\" in target or parts[0] == "" or {".", ".."} & set(parts):
+                raise VerixError("Affected paths must be repository-relative patterns using /")
         nodes = self.store.nodes(session)
         sources = list(parents)
         for path in paths:
@@ -110,6 +118,7 @@ class Engine:
                     "text": text,
                     "groups": groups,
                     **({"executed": False} if kind == "action" else {}),
+                    **({"targets": list(targets)} if targets else {}),
                 },
             )
             for source in set(sources):
@@ -128,11 +137,7 @@ class Engine:
         index_snapshot = self.repo.index_snapshot() if WINDOWS and not head else None
         index_modes = self.repo.index_modes(observed_paths) if WINDOWS and not head else None
 
-        def visit(node, trail):
-            if node in states:
-                return states[node]
-            if node in trail or node not in nodes:
-                raise VerixError("Invalid evidence graph: cycle or missing node")
+        def resolve(node):
             value = nodes[node]
             if value["kind"] == "observation":
                 current = self.fingerprint(value["path"], revision if head else None, index_modes)
@@ -161,9 +166,10 @@ class Engine:
             else:
                 groups = value["groups"]
                 group_states = []
-                reason = []
+                # Shared ancestors are listed once; repeating them grows exponentially.
+                reason = {}
                 for group in groups:
-                    members = [visit(parent, trail | {node}) for parent in group]
+                    members = [states[parent] for parent in group]
                     group_states.append(
                         "invalid"
                         if "invalid" in members
@@ -174,7 +180,7 @@ class Engine:
                         else "valid"
                     )
                     for parent in group:
-                        reason.extend(reasons[parent])
+                        reason.update((id(item), item) for item in reasons[parent])
                 state = (
                     "valid"
                     if "valid" in group_states
@@ -197,16 +203,39 @@ class Engine:
                     bound = verification["fingerprints"]
                     if bound == {key: fingerprints[key] for key in bound}:
                         state = verification["state"]
-                reasons[node] = reason
+                reasons[node] = list(reason.values())
             states[node] = state
-            return state
+
+        def visit(start):
+            # An explicit stack keeps long claim chains clear of the recursion limit.
+            stack, active = [start], set()
+            while stack:
+                node = stack[-1]
+                if node in states:
+                    stack.pop()
+                    continue
+                if node not in nodes:
+                    raise VerixError("Invalid evidence graph: missing node")
+                pending = [
+                    parent
+                    for group in nodes[node].get("groups", [])
+                    for parent in group
+                    if parent not in states
+                ]
+                if not pending:
+                    resolve(node)
+                    continue
+                if node in active:
+                    raise VerixError("Invalid evidence graph: cycle")
+                active.add(node)
+                stack.extend(pending)
 
         # Verification snapshots bind all observations, including unrelated ones.
         for node, value in nodes.items():
             if value["kind"] == "observation":
-                visit(node, set())
+                visit(node)
         for node in nodes:
-            visit(node, set())
+            visit(node)
         if revision != self.repo.revision(head or "HEAD"):
             if startup_revision is not None:
                 return self.analyze(session, head)
@@ -231,16 +260,30 @@ class Engine:
         }
 
     def check(self, session: str, path: str, action: str = "edit", head: str | None = None) -> dict:
+        return self.record(self.decide(session, path, action, head))
+
+    def record(self, decision: dict) -> dict:
+        with self.store.transaction():
+            decision["audit_id"] = self.store.audit(decision)
+        return decision
+
+    def decide(
+        self, session: str, path: str, action: str = "edit", head: str | None = None
+    ) -> dict:
+        """Evaluate an action without writing, so callers can hold the write lock briefly."""
         if action not in ("edit", "write", "merge"):
             raise VerixError("Unsupported protected action")
         path = self.repo.path(path)
         report = self.analyze(session, head)
-        states = [
-            state
-            for node, state in report["states"].items()
-            if report["nodes"][node]["kind"] != "observation"
-            and not report["nodes"][node].get("executed", False)
+        # A merge ships every change together, so path scopes never narrow it.
+        considered = [
+            node
+            for node, value in report["nodes"].items()
+            if value["kind"] != "observation"
+            and not value.get("executed", False)
+            and (action == "merge" or relevant(value, path))
         ]
+        states = [report["states"][node] for node in considered]
         level = policy.risk(self.policy, path)
         incomplete = bool(self.store.session(session)["incomplete"])
         inputs = {"states": states, "level": level, "incomplete": incomplete}
@@ -257,16 +300,14 @@ class Engine:
             "policy_hash": policy.policy_hash(self.policy),
             "bound_revision": report["revision"],
             "fingerprints": report["fingerprints"],
-            "reasons": report["reasons"],
+            "reasons": {node: report["reasons"][node] for node in considered},
             "required_checks": [
                 f"verix verify {node} --session {session} --reaffirm"
-                for node, state in report["states"].items()
-                if state != "valid" and report["nodes"][node]["kind"] != "observation"
+                for node in considered
+                if report["states"][node] != "valid"
             ],
             "limits": "Session-wide checks; unseen dependencies and bypassed tools are not covered",
         }
-        with self.store.transaction():
-            decision["audit_id"] = self.store.audit(decision)
         return decision
 
     def verify(
