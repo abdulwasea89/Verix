@@ -30,7 +30,7 @@ Current high-risk fixtures expose false blocks on both formatting-only cases: 2 
 
 ## Optional normalization comparison
 
-`verix bench run --ignore-python-formatting` explicitly enables the same Python AST normalization for both Verix and the independently calculated baseline. Output records the flag. The configured fixture run resolves the two formatting false blocks without changing any labels or risk levels; affected/hidden cases retain their expected detections/misses. The default exact-byte run still exposes those false blocks. Neither run replaces external review or real-agent evidence.
+`verix bench run --ignore-python-formatting` explicitly enables the same Python AST normalization for both Verix and the independently calculated baseline. Output records the flag. The configured fixture run resolves the two formatting false blocks without changing any labels or risk levels; affected/hidden cases retain their expected detections/misses. `verix init` enables this setting in new policies. The default exact-byte run still exposes those false blocks. Neither run replaces external review or real-agent evidence.
 
 ## Review and release gate
 

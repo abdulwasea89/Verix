@@ -30,9 +30,15 @@ These measurements cover simulated hook command processes, not actual Claude Cod
 
 The experimental Codex adapter has live Linux read, stale-denial, reaffirmation, patch-execution, resume, and audit-replay evidence. See [the setup and test limits](codex.md); this does not establish broad real-agent capture coverage. The current local simulated hook check measured 218 ms median / 252 ms p95 on 5,000 files.
 
+## Concurrency evidence
+
+`scripts/stress_agents.py` runs each simulated agent's hook events as real operating-system processes, all released together. On a 4-CPU Linux machine with one shared checkout, the earlier implementation held the database write lock during Git calls: `database is locked` errors and the missing captures they caused produced 92 operational failures at 200 agents and 1,512 at 500. No stale edit was allowed in either run. With that work moved outside the lock, both sizes, and 200 separate worktrees, finish with no operational failures, unsafe allows, false blocks, audit mismatches, or corruption.
+
+Latency under that load is limited by CPU: at 500 simultaneous agents the median hook took about 5 seconds and the slowest about 24. These are simulated agents and payloads, not live agents or model calls.
+
 ## Benchmark limits
 
-Default exact-byte blocking produces two false blocks among seven valid fixture actions. `verix bench run --ignore-python-formatting` applies the same explicit normalization to both guard conditions and avoids those two false blocks, while preserving the affected detections and hidden-dependency misses. Normalization is off by default and cannot prove correctness. Independent review and real-agent trials remain required.
+Default exact-byte blocking produces two false blocks among seven valid fixture actions. `verix bench run --ignore-python-formatting` applies the same explicit normalization to both guard conditions and avoids those two false blocks, while preserving the affected detections and hidden-dependency misses. `verix init` enables normalization in new policies; policies that omit it stay exact. It cannot prove correctness. Independent review and real-agent trials remain required.
 
 ## Deferred external gates
 

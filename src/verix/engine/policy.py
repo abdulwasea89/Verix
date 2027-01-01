@@ -13,7 +13,7 @@ DEFAULT = {
     "version": 1,
     "mode": "advisory",
     "risk": {},
-    "exclude": [".env*", ".verix/*"],
+    "exclude": [".env*", "*/.env*", ".verix/*"],
     "checks": {},
     "ignore_python_formatting": False,
 }
@@ -71,14 +71,19 @@ def load(path: Path) -> dict:
     return result
 
 
+def matches(path: str, pattern: str) -> bool:
+    # Literal equality keeps names such as app/[id]/page.tsx from being read only as globs.
+    return path == pattern or fnmatchcase(path, pattern)
+
+
 def excluded(policy: dict, path: str) -> bool:
-    return any(fnmatchcase(path, pattern) for pattern in policy["exclude"])
+    return any(matches(path, pattern) for pattern in policy["exclude"])
 
 
 def risk(policy: dict, path: str) -> str:
     levels = {"low": 0, "medium": 1, "high": 2}
-    matches = [value for pattern, value in policy["risk"].items() if fnmatchcase(path, pattern)]
-    return max(matches, key=levels.get) if matches else "medium"
+    found = [value for pattern, value in policy["risk"].items() if matches(path, pattern)]
+    return max(found, key=levels.get) if found else "medium"
 
 
 def policy_hash(policy: dict) -> str:
