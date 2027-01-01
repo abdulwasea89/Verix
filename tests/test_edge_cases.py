@@ -554,7 +554,8 @@ def test_hooks_hold_the_write_lock_only_to_confirm_the_revision(project):
     claude.handle(project.engine, project.hook("PostToolUse", "Read", "a.py", "r", **content))
     claude.handle(project.engine, project.hook("PreToolUse", "Edit", "b.py", "e"))
     # Every agent in the repository queues behind this lock.
-    assert locked == ["rev-parse"]
+    # Windows also reads file modes from the index, in one batched call.
+    assert locked == ["rev-parse"] + (["ls-files"] if os.name == "nt" else [])
 
 
 def test_claim_added_during_evaluation_forces_a_fresh_decision(project):
