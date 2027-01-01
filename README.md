@@ -178,3 +178,7 @@ The workflow analyzes exact revisions under the trusted base policy. Same-reposi
 - [Security and reporting](SECURITY.md)
 
 Verix cannot prove code correct, discover every hidden dependency, or replace review and tests. Receipts are self-reported and hooks are not a security boundary. Hosted subscriptions, dashboards, and automatic claim extraction are outside this release.
+
+## License
+
+Verix is available under the [Apache License 2.0](LICENSE).
